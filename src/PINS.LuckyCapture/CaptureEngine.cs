@@ -471,7 +471,8 @@ public sealed class CaptureEngine : IAsyncDisposable {
             using (frame) {
                 try {
                     var sample = HistogramSampler.Compute(frame);
-                    var image = PngPreviewEncoder.Encode(frame, sample);
+                    // Preview brightness must remain comparable across frames; histogram extrema are diagnostic only.
+                    var image = PngPreviewEncoder.Encode(frame, sample, stretch: false);
                     lock (sync) { histogram = sample; preview = image; previewSequence = frame.Sequence; }
                     // Clients fetch the preview when they see a new sequence; without this they
                     // only learn of it from the once-per-second status tick.

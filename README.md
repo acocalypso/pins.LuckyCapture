@@ -36,7 +36,11 @@ because ninaAPI casts the handler to concrete CameraVM.
 
 SER preserves actual raw layout/depth; AVI uses lossless FFV1. Bayer AVI is a raw
 gray plane with CFA in its JSON sidecar. Snapshots are display PNGs. Preview and
-histogram are sampled separately from recording. Bounded queues, limits, disk
+histogram are sampled separately from recording. Live preview and PNG snapshots
+use a fixed native-depth brightness mapping rather than stretching each frame's
+minimum and maximum; dark scenes can appear dark, but identical sensor values
+remain visually consistent. Raw histogram values and SER/AVI recording are
+unchanged. Bounded queues, limits, disk
 reserves, safe paths, sidecars, SER checkpoints and recovery-copy support exist.
 
 The TNS controller hosts `/api/v1/luckycapture` in the existing web service.
