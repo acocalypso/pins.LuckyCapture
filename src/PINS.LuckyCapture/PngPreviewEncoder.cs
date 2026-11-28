@@ -7,7 +7,9 @@ namespace PINS.LuckyCapture;
 /// <summary>Portable sampled PNG preview; recording buffers are never converted in place.</summary>
 public static class PngPreviewEncoder {
     private static readonly uint[] CrcTable = BuildCrcTable();
-    public static byte[] Encode(FramePacket frame, HistogramSnapshot histogram, int maxWidth = 640, bool stretch = true) {
+    // Use a fixed native-depth display range unless a caller explicitly requests a per-frame stretch.
+    // Moving histogram extrema must not change the brightness of otherwise unchanged pixels.
+    public static byte[] Encode(FramePacket frame, HistogramSnapshot histogram, int maxWidth = 640, bool stretch = false) {
         var width = Math.Min(maxWidth, frame.Width);
         var height = Math.Max(1, (int)Math.Round((double)frame.Height * width / frame.Width));
         var color = frame.Channels == 3 || frame.PixelFormat is "RGGB" or "GRBG" or "GBRG" or "BGGR";

@@ -58,6 +58,47 @@ public class CapturePipelineTests {
         Assert.That(high.Pixel(3), Is.EqualTo(4095));
     }
 
+    [TestCase(null)]
+    [TestCase("RGGB")]
+    public void PreviewDefaultDoesNotFlickerWhenDarkFrameExtremaChange(string? bayer) {
+        // Representative 16-bit dark-frame samples: the extrema move, but the
+        // underlying signal and its fixed 8-bit quantization remain unchanged.
+        using var first = FramePacket.Normalize(Frame([1504, 1600, 1600, 1680], 2, 2, 16, bayer));
+        using var second = FramePacket.Normalize(Frame([1536, 1600, 1600, 1696], 2, 2, 16, bayer));
+        var firstHistogram = HistogramSampler.Compute(first);
+        var secondHistogram = HistogramSampler.Compute(second);
+        var before = first.Data.ToArray();
+        var after = second.Data.ToArray();
+
+        Assert.Multiple(() => {
+            Assert.That(firstHistogram.Min, Is.Not.EqualTo(secondHistogram.Min));
+            Assert.That(firstHistogram.Max, Is.Not.EqualTo(secondHistogram.Max));
+            Assert.That(PngPreviewEncoder.Encode(first, firstHistogram),
+                Is.EqualTo(PngPreviewEncoder.Encode(second, secondHistogram)));
+            Assert.That(PngPreviewEncoder.Encode(first, firstHistogram, stretch: true),
+                Is.Not.EqualTo(PngPreviewEncoder.Encode(second, secondHistogram, stretch: true)));
+            Assert.That(first.Data.ToArray(), Is.EqualTo(before));
+            Assert.That(second.Data.ToArray(), Is.EqualTo(after));
+        });
+    }
+
+    [Test]
+    public async Task FixedPreviewPreservesActualBrightnessChanges() {
+        using var first = FramePacket.Normalize(Frame([1600, 1600, 1600, 1600], 2, 2));
+        using var second = FramePacket.Normalize(Frame([3200, 3200, 3200, 3200], 2, 2));
+        var directory = Path.Combine(Path.GetTempPath(), "LuckyCapture-brightness-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        try {
+            foreach (var (frame, expected) in new[] { (first, (byte)6), (second, (byte)12) }) {
+                var path = Path.Combine(directory, expected + ".png");
+                var raw = Path.Combine(directory, expected + ".gray");
+                await File.WriteAllBytesAsync(path, PngPreviewEncoder.Encode(frame, HistogramSampler.Compute(frame)));
+                await Run("ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "gray", raw);
+                Assert.That(await File.ReadAllBytesAsync(raw), Is.EqualTo(Enumerable.Repeat(expected, 4).ToArray()));
+            }
+        } finally { Directory.Delete(directory, true); }
+    }
+
     [Test]
     public async Task PreviewPngDecodesWithIndependentFfmpegAndPreservesAspectAndColor() {
         var pixels = Enumerable.Range(0, 16).Select(i => (ushort)("GRBG"[(i / 4 & 1) * 2 + (i & 1)] switch {
