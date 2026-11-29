@@ -14,3 +14,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyMetadata("LicenseURL", "https://www.mozilla.org/en-US/MPL/2.0/")]
 [assembly: AssemblyMetadata("Tags", "PINS,Planetary,Lucky Imaging")]
 [assembly: AssemblyMetadata("Repository", "https://github.com/acocalypso/pins.LuckyCapture")]
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("PINS.LuckyCapture.Tests")]

@@ -24,21 +24,30 @@ public sealed class PlayerOneConnectedStream : IConnectedCameraStream {
     public Task StartAsync(CaptureSettings value, CancellationToken token) {
         token.ThrowIfCancellationRequested(); settings = value;
         ConnectedCameraStreams.Configure(camera, value);
-        if (!sdk.SetROI(value.Roi?.X ?? 0, value.Roi?.Y ?? 0, value.Roi?.Width ?? camera.CameraXSize, value.Roi?.Height ?? camera.CameraYSize, value.BinX))
-            throw new LuckyCaptureException("INVALID_ROI", "Player One rejected ROI");
-        var geometry = sdk.GetROI(); width = geometry.Item3; height = geometry.Item4;
+        var roiSdk = new ConnectedPlayerOneRoiSdk(native, id);
+        var geometry = PlayerOneRoiConfigurator.Configure(roiSdk, value, camera.CameraXSize, camera.CameraYSize,
+            token, message => NINA.Core.Utility.Logger.Warning($"LuckyCapture Player One camera {id}: {message}"));
+        width = geometry.Width; height = geometry.Height;
+        // Publish the verified sensor rectangle, not the requested SDK envelope.
+        // RoiAcquisition crops this to the exact selection and reports hardware_crop.
+        settings = value with { Roi = value.Roi == null ? null : geometry.SensorRoi };
+        FrameMemory.EnsureFits((long)width * height * sizeof(ushort));
         var result = native.POAGetImageFormat(id, out var format);
         if (result != POAErrors.POA_OK || format is not (POAImgFormat.POA_RAW16 or POAImgFormat.POA_RAW8 or POAImgFormat.POA_MONO8))
             throw new LuckyCaptureException("UNSUPPORTED_PIXEL_FORMAT", "Player One must provide a raw mono/Bayer format");
         depth = format == POAImgFormat.POA_RAW16 ? 16 : 8;
         monoOutput = format == POAImgFormat.POA_MONO8;
-        if (width != (value.Roi?.Width ?? camera.CameraXSize) / value.BinX || height != (value.Roi?.Height ?? camera.CameraYSize) / value.BinY ||
-            geometry.Item1 * value.BinX != (value.Roi?.X ?? 0) || geometry.Item2 * value.BinY != (value.Roi?.Y ?? 0) || geometry.Item5 != value.BinX)
-            throw new LuckyCaptureException("INVALID_ROI", "Player One changed requested ROI origin, dimensions or binning");
         started = true;
         sdk.StartVideoCapture(value.ExposureSeconds, width, height);
+        // Check the actual buffer geometry again after the mode switch, before any native read.
+        var activeGeometry = roiSdk.Read();
+        if (activeGeometry != geometry)
+            throw new LuckyCaptureException("INVALID_ROI", $"Player One ROI changed at stream start: {geometry} -> {activeGeometry}");
+        result = native.POAGetImageFormat(id, out var activeFormat);
+        if (result != POAErrors.POA_OK || activeFormat != format)
+            throw new LuckyCaptureException("SDK_ERROR", $"Player One format changed at stream start: {format} -> {activeFormat}, SDK {result}");
         clock = new(); sequence = 0;
-        NINA.Core.Utility.Logger.Info($"LuckyCapture Player One camera {id}: {width}x{height}, {depth}-bit, exposure {value.ExposureSeconds}s");
+        NINA.Core.Utility.Logger.Info($"LuckyCapture Player One camera {id}: requested {value.Roi}, actual {geometry}, {depth}-bit, exposure {value.ExposureSeconds}s");
         return Task.CompletedTask;
     }
     public Task<AcquiredFrame> NextAsync(CancellationToken token) => Task.Run(async () => {

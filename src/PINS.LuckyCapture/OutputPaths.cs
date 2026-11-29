@@ -11,8 +11,17 @@ public static class OutputPaths {
     private static readonly string[] RemovableRoots = ["/media/", "/mnt/", "/run/media/"];
 
     /// <summary>N.I.N.A's own default image folder, e.g. /home/pi/Documents/N.I.N.A on PINS.</summary>
-    public static string NinaDefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "N.I.N.A");
+    public static string NinaDefaultDirectory => ResolveNinaDefaultDirectory(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    // Headless Linux hosts may not have an existing Documents directory. Never
+    // turn an empty special-folder result into a working-directory-relative path.
+    internal static string ResolveNinaDefaultDirectory(string documents, string home) {
+        if (Path.IsPathFullyQualified(documents)) return Path.Combine(documents, "N.I.N.A");
+        if (Path.IsPathFullyQualified(home)) return Path.Combine(home, "Documents", "N.I.N.A");
+        return ""; // No usable home; let the configured plugin fallback take over.
+    }
 
     public static string ResolveRoot(string defaultDirectory, string? selectedDirectory) {
         if (string.IsNullOrWhiteSpace(selectedDirectory)) return Path.GetFullPath(defaultDirectory);
