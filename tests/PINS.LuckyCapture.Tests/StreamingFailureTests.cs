@@ -17,9 +17,12 @@ public class StreamingFailureTests {
     private static (ICamera Camera, Mock<IGenericCameraSDK> Sdk, Mock<IPlayerOnePInvokeProxy> Native) PlayerOne(POAImgFormat format = POAImgFormat.POA_RAW16) {
         var native = new Mock<IPlayerOnePInvokeProxy>();
         native.Setup(n => n.POAGetImageFormat(7, out format)).Returns(POAErrors.POA_OK);
+        // The stream now verifies native geometry directly, including after start.
+        int bin = 1, width = 4, height = 4, x = 0, y = 0;
+        native.Setup(n => n.POAGetImageBin(7, out bin)).Returns(POAErrors.POA_OK);
+        native.Setup(n => n.POAGetImageSize(7, out width, out height)).Returns(POAErrors.POA_OK);
+        native.Setup(n => n.POAGetImageStartPos(7, out x, out y)).Returns(POAErrors.POA_OK);
         var target = new Mock<IGenericCameraSDK>();
-        target.Setup(s => s.SetROI(0, 0, 4, 4, 1)).Returns(true);
-        target.Setup(s => s.GetROI()).Returns((0, 0, 4, 4, 1));
         var sdk = DispatchProxy.Create<IGenericCameraSDK, SdkProxy>();
         ((SdkProxy)sdk).Target = target.Object;
         ((SdkProxy)sdk).playerOnePInvoke = native.Object;

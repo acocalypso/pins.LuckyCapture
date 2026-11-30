@@ -157,7 +157,8 @@ public sealed class NinaStandardCameraAdapter : ICameraConsumer, ILuckyCaptureCa
             return await roiAcquisition.AcquireAsync(settings, info.XSize, info.YSize, hardwareRoi,
                 AcquireFrameAsync, ResetSourceAsync, token,
                 backend is "SVBony" or "ZWO ASI" ? 8 : backend == "Player One" ? 4 : 1,
-                backend is "SVBony" or "ZWO ASI" or "Player One" or "ToupTek family" ? 2 : 1).ConfigureAwait(false);
+                backend is "SVBony" or "ZWO ASI" or "Player One" or "ToupTek family" ? 2 : 1,
+                acceptHardwareReadback: backend == "Player One" && StreamingEnabled(settings)).ConfigureAwait(false);
         } finally {
             frameGate.Release();
         }

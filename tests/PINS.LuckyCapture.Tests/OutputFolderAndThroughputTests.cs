@@ -114,11 +114,24 @@ public class OutputFolderAndThroughputTests {
     public async Task DefaultAndFallbackFoldersFollowTheProfileThenNina() {
         var camera = new FakeCamera();
         string? profile = Path.Combine(root, "profile");
-        await using var engine = new CaptureEngine(camera, Path.Combine(root, "plugin"), defaultOutputDirectory: () => profile);
+        var plugin = Path.Combine(root, "plugin");
+        await using var engine = new CaptureEngine(camera, plugin, defaultOutputDirectory: () => profile);
+        var fallback = OutputPaths.FirstDefault([OutputPaths.NinaDefaultDirectory]) ?? plugin;
         Assert.That(engine.DefaultOutputDirectory, Is.EqualTo(profile));
-        Assert.That(engine.FallbackOutputDirectory, Is.EqualTo(OutputPaths.NinaDefaultDirectory));
+        Assert.That(engine.FallbackOutputDirectory, Is.EqualTo(fallback));
         profile = null;
-        Assert.That(engine.DefaultOutputDirectory, Is.EqualTo(OutputPaths.NinaDefaultDirectory));
+        Assert.That(engine.DefaultOutputDirectory, Is.EqualTo(fallback));
+    }
+
+    [Test]
+    public void NinaDefaultUsesAbsoluteDocumentsOrHomeAndNeverRelativePaths() {
+        var documents = Path.Combine(root, "custom-documents");
+        Assert.That(OutputPaths.ResolveNinaDefaultDirectory(documents, root),
+            Is.EqualTo(Path.Combine(documents, "N.I.N.A")));
+        Assert.That(OutputPaths.ResolveNinaDefaultDirectory("", root),
+            Is.EqualTo(Path.Combine(root, "Documents", "N.I.N.A")));
+        Assert.That(OutputPaths.ResolveNinaDefaultDirectory("", ""), Is.Empty);
+        Assert.That(OutputPaths.ResolveNinaDefaultDirectory("relative-documents", "relative-home"), Is.Empty);
     }
 
     [Test]

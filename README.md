@@ -36,7 +36,11 @@ because ninaAPI casts the handler to concrete CameraVM.
 
 SER preserves actual raw layout/depth; AVI uses lossless FFV1. Bayer AVI is a raw
 gray plane with CFA in its JSON sidecar. Snapshots are display PNGs. Preview and
-histogram are sampled separately from recording. Bounded queues, limits, disk
+histogram are sampled separately from recording. Live preview and PNG snapshots
+use a fixed native-depth brightness mapping rather than stretching each frame's
+minimum and maximum; dark scenes can appear dark, but identical sensor values
+remain visually consistent. Raw histogram values and SER/AVI recording are
+unchanged. Bounded queues, limits, disk
 reserves, safe paths, sidecars, SER checkpoints and recovery-copy support exist.
 
 The TNS controller hosts `/api/v1/luckycapture` in the existing web service.
@@ -64,7 +68,11 @@ crop to the exact selection. If a driver rejects or changes ROI geometry before
 the first frame, acquisition retries once using full-frame capture and software
 crop. Unknown drivers and cameras without hardware ROI use software crop directly.
 `status.roiMode` reports `hardware`, `hardware_crop`, `software`, or `full_frame`.
-Software cropping reduces output size, but does not improve camera transfer FPS.
+Player One native streaming configures binning only when needed, sets size before the
+requested origin, verifies SDK geometry, and tries bounded larger aligned hardware
+regions before falling back. SDK errors and applied geometry are logged; an accepted
+hardware envelope is cropped to the exact selection. Software cropping reduces
+output size, but does not improve camera transfer FPS.
 Native and INDI source buffers, normalized frames and software crops share a
 host-memory guard: at most 128 MiB per 16-bit working frame, reduced to one
 sixteenth of the .NET-reported available memory on smaller hosts. This is a
